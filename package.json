@@ -1,0 +1,65 @@
+{
+  "name": "codex-sync",
+  "version": "0.1.0",
+  "description": "Encrypted Git-backed cross-device sync for Codex sessions and configuration.",
+  "license": "MIT",
+  "author": "stewart-lhc",
+  "type": "module",
+  "homepage": "https://github.com/stewart-lhc/codex-sync#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/stewart-lhc/codex-sync.git"
+  },
+  "bugs": {
+    "url": "https://github.com/stewart-lhc/codex-sync/issues"
+  },
+  "keywords": [
+    "codex",
+    "sync",
+    "cli",
+    "git",
+    "encryption",
+    "cross-device",
+    "developer-tools"
+  ],
+  "bin": {
+    "codex-sync": "./dist/main.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "scripts"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx src/main.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "format:check": "prettier --check ."
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "commander": "^14.0.2",
+    "execa": "^9.6.0",
+    "fast-glob": "^3.3.3",
+    "minimatch": "^10.1.1"
+  },
+  "optionalDependencies": {
+    "keytar": "^7.9.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@types/node": "^24.10.1",
+    "eslint": "^9.39.1",
+    "prettier": "^3.6.2",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.46.3",
+    "vitest": "^4.0.13"
+  }
+}
