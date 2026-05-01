@@ -65,12 +65,24 @@ codex-sync --help
 codex-sync doctor
 ```
 
+Check Git remote access before initializing:
+
+```bash
+codex-sync doctor --repo <private-git-url>
+```
+
 ## Quick Start
 
 Create an empty private Git repository for encrypted sync data. Then initialize the first device:
 
 ```bash
 codex-sync init --repo <private-git-url>
+```
+
+For test runs where you just created files and do not want to wait for the default 120 second stability window:
+
+```bash
+codex-sync init --repo <private-git-url> --stable-age-seconds 0
 ```
 
 Join a second device:
@@ -84,6 +96,13 @@ Run manual sync:
 ```bash
 codex-sync sync
 codex-sync status
+```
+
+Tune scan thresholds when needed:
+
+```bash
+codex-sync sync --stable-age-seconds 30 --max-file-mb 50
+codex-sync status --stable-age-seconds 0
 ```
 
 Preview a restore:
@@ -195,10 +214,10 @@ events/<deviceId>/<timestamp>.json
 ```text
 codex-sync init --repo <git-url>
 codex-sync join --repo <git-url>
-codex-sync sync
+codex-sync sync [--stable-age-seconds <seconds>] [--max-file-mb <MiB>]
 codex-sync restore --snapshot latest --dry-run
-codex-sync status
-codex-sync doctor
+codex-sync status [--stable-age-seconds <seconds>] [--max-file-mb <MiB>]
+codex-sync doctor [--repo <git-url>]
 codex-sync install-hooks
 codex-sync uninstall-hooks
 codex-sync run -- <command>
@@ -209,6 +228,28 @@ Use `CODEX_SYNC_PASSWORD` for non-interactive automation:
 ```bash
 CODEX_SYNC_PASSWORD="..." codex-sync init --repo <git-url>
 ```
+
+## Real-World Test Run
+
+Before syncing your real Codex home across devices, run a controlled test:
+
+```bash
+mkdir /tmp/codex-sync-test-home
+echo "test instructions" > /tmp/codex-sync-test-home/AGENTS.md
+codex-sync init \
+  --repo <private-git-url> \
+  --codex-home /tmp/codex-sync-test-home \
+  --state-dir /tmp/codex-sync-test-state \
+  --stable-age-seconds 0
+```
+
+The command prints progress to stderr and a JSON summary to stdout. After that, run:
+
+```bash
+codex-sync status --state-dir /tmp/codex-sync-test-state --stable-age-seconds 0
+```
+
+The status output includes scan thresholds, included examples, skipped examples, and skipped reason counts.
 
 ## Development
 
@@ -236,8 +277,9 @@ codex-sync --version
 
 ## Roadmap
 
+- Better first-run wizard for creating or validating the sync repository.
+- Configurable include/exclude profiles.
 - Smarter conflict inspection and guided resolution.
-- Optional profile customization.
 - Signed release artifacts.
 - Packaged installers for Windows and macOS.
 - Tray application built on top of the existing CLI core.

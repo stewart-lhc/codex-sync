@@ -17,6 +17,12 @@ import {
 } from "./object-store.js";
 import { applyManifestToCodexHome } from "./restore.js";
 import { pathExists } from "./fs-utils.js";
+import { checkRemoteAccess } from "./doctor.js";
+import {
+  buildScanSummary,
+  megabytesToBytes,
+  secondsToMilliseconds,
+} from "./reporting.js";
 
 export function createProgram(): Command {
   const program = new Command();
@@ -37,6 +43,11 @@ export function createProgram(): Command {
       defaultStateDir(),
     )
     .option("--device-name <name>", "Human-readable device name")
+    .option("--max-file-mb <number>", "Maximum file size to sync, in MiB")
+    .option(
+      "--stable-age-seconds <number>",
+      "Only sync files older than this many seconds",
+    )
     .action(async (options) => {
       const password = await readPassword();
       const result = await joinRepository({
@@ -46,6 +57,12 @@ export function createProgram(): Command {
         stateDir: path.resolve(options.stateDir),
         password,
         deviceName: options.deviceName,
+        maxFileBytes: options.maxFileMb
+          ? megabytesToBytes(options.maxFileMb)
+          : undefined,
+        stableAgeMs: options.stableAgeSeconds
+          ? secondsToMilliseconds(options.stableAgeSeconds)
+          : undefined,
         onProgress: printProgress,
       });
       printSyncResult(result);
@@ -61,6 +78,11 @@ export function createProgram(): Command {
       defaultStateDir(),
     )
     .option("--device-name <name>", "Human-readable device name")
+    .option("--max-file-mb <number>", "Maximum file size to sync, in MiB")
+    .option(
+      "--stable-age-seconds <number>",
+      "Only sync files older than this many seconds",
+    )
     .action(async (options) => {
       const password = await readPassword();
       const result = await joinRepository({
@@ -70,6 +92,12 @@ export function createProgram(): Command {
         stateDir: path.resolve(options.stateDir),
         password,
         deviceName: options.deviceName,
+        maxFileBytes: options.maxFileMb
+          ? megabytesToBytes(options.maxFileMb)
+          : undefined,
+        stableAgeMs: options.stableAgeSeconds
+          ? secondsToMilliseconds(options.stableAgeSeconds)
+          : undefined,
         onProgress: printProgress,
       });
       printSyncResult(result);
@@ -84,11 +112,22 @@ export function createProgram(): Command {
     )
     .option("--codex-home <path>", "Override Codex home directory")
     .option("--scheduled", "Mark this as a scheduled sync")
+    .option("--max-file-mb <number>", "Maximum file size to sync, in MiB")
+    .option(
+      "--stable-age-seconds <number>",
+      "Only sync files older than this many seconds",
+    )
     .action(async (options) => {
       const result = await runSync({
         stateDir: path.resolve(options.stateDir),
         codexHome: options.codexHome
           ? path.resolve(options.codexHome)
+          : undefined,
+        maxFileBytes: options.maxFileMb
+          ? megabytesToBytes(options.maxFileMb)
+          : undefined,
+        stableAgeMs: options.stableAgeSeconds
+          ? secondsToMilliseconds(options.stableAgeSeconds)
           : undefined,
         scheduled: options.scheduled,
         onProgress: printProgress,
@@ -137,13 +176,24 @@ export function createProgram(): Command {
       "codex-sync state directory",
       defaultStateDir(),
     )
+    .option("--max-file-mb <number>", "Maximum file size to scan, in MiB")
+    .option(
+      "--stable-age-seconds <number>",
+      "Only count files older than this many seconds",
+    )
     .action(async (options) => {
       const config = await loadConfig(path.resolve(options.stateDir));
       const state = await loadState(config.stateDir, config.deviceId);
+      const maxFileBytes = options.maxFileMb
+        ? megabytesToBytes(options.maxFileMb)
+        : config.maxFileBytes;
+      const stableAgeMs = options.stableAgeSeconds
+        ? secondsToMilliseconds(options.stableAgeSeconds)
+        : config.stableAgeMs;
       const scan = await scanCodexHome({
         codexHome: config.codexHome,
-        maxFileBytes: config.maxFileBytes,
-        stableAgeMs: config.stableAgeMs,
+        maxFileBytes,
+        stableAgeMs,
       });
       console.log(
         JSON.stringify(
@@ -154,8 +204,11 @@ export function createProgram(): Command {
             codexHome: config.codexHome,
             lastSyncAt: state.lastSyncAt,
             lastLocalSnapshotId: state.lastLocalSnapshotId,
-            scanned: scan.entries.length,
-            skipped: scan.skipped.length,
+            thresholds: {
+              maxFileBytes,
+              stableAgeMs,
+            },
+            profile: buildScanSummary(scan),
             conflictsLog: conflictsPath(config.stateDir),
           },
           null,
@@ -172,32 +225,47 @@ export function createProgram(): Command {
       defaultStateDir(),
     )
     .option("--codex-home <path>", "Codex home directory", defaultCodexHome())
+    .option("--repo <git-url>", "Check a Git remote before init/join")
+    .option("--max-file-mb <number>", "Maximum file size to scan, in MiB", "95")
+    .option(
+      "--stable-age-seconds <number>",
+      "Only count files older than this many seconds",
+      "0",
+    )
     .action(async (options) => {
       const codexHome = path.resolve(options.codexHome);
       const git = await execa("git", ["--version"], { reject: false });
       const nodeVersion = process.version;
       const keychain = await keychainAvailable();
       const codexHomeExists = await pathExists(codexHome);
+      const maxFileBytes = megabytesToBytes(options.maxFileMb);
+      const stableAgeMs = secondsToMilliseconds(options.stableAgeSeconds);
       const scan = codexHomeExists
-        ? await scanCodexHome({ codexHome, stableAgeMs: 0 })
+        ? await scanCodexHome({ codexHome, maxFileBytes, stableAgeMs })
         : { entries: [], skipped: [] };
       const configExists = await pathExists(
         path.join(path.resolve(options.stateDir), "config.json"),
       );
+      const remote = options.repo
+        ? await checkRemoteAccess(options.repo)
+        : undefined;
       console.log(
         JSON.stringify(
           {
-            ok: git.exitCode === 0 && codexHomeExists,
+            ok: git.exitCode === 0 && codexHomeExists && (!remote || remote.ok),
             git: git.stdout || git.stderr,
             node: nodeVersion,
             keychain,
             codexHome,
             codexHomeExists,
             configExists,
+            remote,
+            thresholds: {
+              maxFileBytes,
+              stableAgeMs,
+            },
             profile: {
-              included: scan.entries.length,
-              skipped: scan.skipped.length,
-              skippedExamples: scan.skipped.slice(0, 10),
+              ...buildScanSummary(scan),
             },
           },
           null,

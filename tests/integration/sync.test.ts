@@ -4,6 +4,8 @@ import { execa } from "execa";
 import { describe, expect, test } from "vitest";
 import { createTempDir } from "../support/temp.js";
 import { joinRepository, runSync } from "../../src/sync.js";
+import { createProgram } from "../../src/cli.js";
+import { loadConfig, loadState } from "../../src/config.js";
 
 describe("encrypted git sync", () => {
   test("syncs a fake Codex session between two devices without plaintext in the Git repository", async () => {
@@ -103,5 +105,47 @@ describe("encrypted git sync", () => {
     expect(await readFile(path.join(bHome, "config.toml"), "utf8")).toBe(
       "model = 'b2'\n",
     );
+  });
+
+  test("CLI init can sync freshly written files when stable age is set to zero", async () => {
+    const remote = await createTempDir();
+    await execa("git", ["init", "--bare", remote]);
+    const codexHome = await createTempDir();
+    const stateDir = await createTempDir();
+    await writeFile(path.join(codexHome, "AGENTS.md"), "fresh file");
+    const previousPassword = process.env.CODEX_SYNC_PASSWORD;
+    process.env.CODEX_SYNC_PASSWORD = "sync-password";
+    const originalStderrWrite = process.stderr.write;
+    process.stderr.write = (() => true) as typeof process.stderr.write;
+    try {
+      const program = createProgram();
+      await program.parseAsync(
+        [
+          "node",
+          "codex-sync",
+          "init",
+          "--repo",
+          remote,
+          "--codex-home",
+          codexHome,
+          "--state-dir",
+          stateDir,
+          "--stable-age-seconds",
+          "0",
+        ],
+        { from: "node" },
+      );
+    } finally {
+      process.stderr.write = originalStderrWrite;
+      if (previousPassword === undefined) {
+        delete process.env.CODEX_SYNC_PASSWORD;
+      } else {
+        process.env.CODEX_SYNC_PASSWORD = previousPassword;
+      }
+    }
+
+    const config = await loadConfig(stateDir);
+    const state = await loadState(stateDir, config.deviceId);
+    expect(state.lastLocalHashes).toHaveProperty("AGENTS.md");
   });
 });
