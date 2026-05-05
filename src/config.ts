@@ -33,6 +33,8 @@ export async function createLocalConfig(input: {
   deviceId?: string;
   maxFileBytes?: number;
   stableAgeMs?: number;
+  includePatterns?: string[];
+  excludePatterns?: string[];
 }): Promise<LocalConfig> {
   const stateDir = input.stateDir ?? defaultStateDir();
   await mkdir(stateDir, { recursive: true });
@@ -47,6 +49,8 @@ export async function createLocalConfig(input: {
     deviceName: input.deviceName ?? os.hostname(),
     maxFileBytes: input.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES,
     stableAgeMs: input.stableAgeMs ?? DEFAULT_STABLE_AGE_MS,
+    ...(input.includePatterns && { includePatterns: input.includePatterns }),
+    ...(input.excludePatterns && { excludePatterns: input.excludePatterns }),
   };
 }
 
