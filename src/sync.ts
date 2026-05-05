@@ -51,6 +51,8 @@ export async function joinRepository(
     deviceName: options.deviceName,
     maxFileBytes: options.maxFileBytes,
     stableAgeMs: options.stableAgeMs,
+    includePatterns: options.includePatterns,
+    excludePatterns: options.excludePatterns,
   });
   await saveConfig(config);
   report(options.onProgress, "git", "Opening sync repository");
@@ -201,6 +203,8 @@ async function createLocalSnapshotAndPush(
     codexHome: config.codexHome,
     maxFileBytes: config.maxFileBytes,
     stableAgeMs: config.stableAgeMs,
+    includePatterns: config.includePatterns,
+    excludePatterns: config.excludePatterns,
   });
   report(
     onProgress,

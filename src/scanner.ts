@@ -7,7 +7,7 @@ import {
   DEFAULT_STABLE_AGE_MS,
   toPosixPath,
 } from "./paths.js";
-import { isExcluded, isIncluded } from "./profile.js";
+import { createProfileMatcher } from "./profile.js";
 import type {
   ScanOptions,
   ScanResult,
@@ -19,6 +19,10 @@ export async function scanCodexHome(options: ScanOptions): Promise<ScanResult> {
   const maxFileBytes = options.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES;
   const stableAgeMs = options.stableAgeMs ?? DEFAULT_STABLE_AGE_MS;
   const now = options.now ?? Date.now();
+  const matcher = createProfileMatcher(
+    options.includePatterns,
+    options.excludePatterns,
+  );
   const files = await fg(["**/*"], {
     cwd: options.codexHome,
     dot: true,
@@ -31,11 +35,11 @@ export async function scanCodexHome(options: ScanOptions): Promise<ScanResult> {
 
   for (const rawPath of files.sort()) {
     const relativePath = toPosixPath(rawPath);
-    if (isExcluded(relativePath)) {
+    if (matcher.isExcluded(relativePath)) {
       skipped.push({ path: relativePath, reason: "excluded" });
       continue;
     }
-    if (!isIncluded(relativePath)) {
+    if (!matcher.isIncluded(relativePath)) {
       continue;
     }
 

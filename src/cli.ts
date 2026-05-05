@@ -37,6 +37,18 @@ export function createProgram(): Command {
       defaultStateDir(),
     )
     .option("--device-name <name>", "Human-readable device name")
+    .option(
+      "--include <glob>",
+      "Additional include glob (repeatable)",
+      collect,
+      [],
+    )
+    .option(
+      "--exclude <glob>",
+      "Additional exclude glob (repeatable)",
+      collect,
+      [],
+    )
     .action(async (options) => {
       const password = await readPassword();
       const result = await joinRepository({
@@ -46,6 +58,10 @@ export function createProgram(): Command {
         stateDir: path.resolve(options.stateDir),
         password,
         deviceName: options.deviceName,
+        includePatterns:
+          options.include.length > 0 ? options.include : undefined,
+        excludePatterns:
+          options.exclude.length > 0 ? options.exclude : undefined,
         onProgress: printProgress,
       });
       printSyncResult(result);
@@ -61,6 +77,18 @@ export function createProgram(): Command {
       defaultStateDir(),
     )
     .option("--device-name <name>", "Human-readable device name")
+    .option(
+      "--include <glob>",
+      "Additional include glob (repeatable)",
+      collect,
+      [],
+    )
+    .option(
+      "--exclude <glob>",
+      "Additional exclude glob (repeatable)",
+      collect,
+      [],
+    )
     .action(async (options) => {
       const password = await readPassword();
       const result = await joinRepository({
@@ -70,6 +98,10 @@ export function createProgram(): Command {
         stateDir: path.resolve(options.stateDir),
         password,
         deviceName: options.deviceName,
+        includePatterns:
+          options.include.length > 0 ? options.include : undefined,
+        excludePatterns:
+          options.exclude.length > 0 ? options.exclude : undefined,
         onProgress: printProgress,
       });
       printSyncResult(result);
@@ -144,6 +176,8 @@ export function createProgram(): Command {
         codexHome: config.codexHome,
         maxFileBytes: config.maxFileBytes,
         stableAgeMs: config.stableAgeMs,
+        includePatterns: config.includePatterns,
+        excludePatterns: config.excludePatterns,
       });
       console.log(
         JSON.stringify(
@@ -174,16 +208,21 @@ export function createProgram(): Command {
     .option("--codex-home <path>", "Codex home directory", defaultCodexHome())
     .action(async (options) => {
       const codexHome = path.resolve(options.codexHome);
+      const stateDir = path.resolve(options.stateDir);
       const git = await execa("git", ["--version"], { reject: false });
       const nodeVersion = process.version;
       const keychain = await keychainAvailable();
       const codexHomeExists = await pathExists(codexHome);
+      const configExists = await pathExists(path.join(stateDir, "config.json"));
+      const config = configExists ? await loadConfig(stateDir) : undefined;
       const scan = codexHomeExists
-        ? await scanCodexHome({ codexHome, stableAgeMs: 0 })
+        ? await scanCodexHome({
+            codexHome,
+            stableAgeMs: 0,
+            includePatterns: config?.includePatterns,
+            excludePatterns: config?.excludePatterns,
+          })
         : { entries: [], skipped: [] };
-      const configExists = await pathExists(
-        path.join(path.resolve(options.stateDir), "config.json"),
-      );
       console.log(
         JSON.stringify(
           {
@@ -198,6 +237,8 @@ export function createProgram(): Command {
               included: scan.entries.length,
               skipped: scan.skipped.length,
               skippedExamples: scan.skipped.slice(0, 10),
+              customIncludes: config?.includePatterns,
+              customExcludes: config?.excludePatterns,
             },
           },
           null,
@@ -361,6 +402,10 @@ function printSyncResult(result: {
       2,
     ),
   );
+}
+
+function collect(value: string, previous: string[]): string[] {
+  return [...previous, value];
 }
 
 function printProgress(event: {

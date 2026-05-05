@@ -50,14 +50,55 @@ export const excludePatterns = [
   "models_cache.json",
 ];
 
-export function isIncluded(relativePath: string): boolean {
-  return includePatterns.some((pattern) =>
+export function isIncluded(
+  relativePath: string,
+  customPatterns?: string[],
+): boolean {
+  const allPatterns = customPatterns
+    ? [...includePatterns, ...customPatterns]
+    : includePatterns;
+  return allPatterns.some((pattern) =>
     minimatch(relativePath, pattern, matchOptions),
   );
 }
 
-export function isExcluded(relativePath: string): boolean {
-  return excludePatterns.some((pattern) =>
+export function isExcluded(
+  relativePath: string,
+  customPatterns?: string[],
+): boolean {
+  const allPatterns = customPatterns
+    ? [...excludePatterns, ...customPatterns]
+    : excludePatterns;
+  return allPatterns.some((pattern) =>
     minimatch(relativePath, pattern, matchOptions),
   );
+}
+
+export interface ProfileMatcher {
+  isIncluded(relativePath: string): boolean;
+  isExcluded(relativePath: string): boolean;
+}
+
+export function createProfileMatcher(
+  customIncludes?: string[],
+  customExcludes?: string[],
+): ProfileMatcher {
+  const allIncludes = customIncludes
+    ? [...includePatterns, ...customIncludes]
+    : includePatterns;
+  const allExcludes = customExcludes
+    ? [...excludePatterns, ...customExcludes]
+    : excludePatterns;
+  return {
+    isIncluded(relativePath: string): boolean {
+      return allIncludes.some((pattern) =>
+        minimatch(relativePath, pattern, matchOptions),
+      );
+    },
+    isExcluded(relativePath: string): boolean {
+      return allExcludes.some((pattern) =>
+        minimatch(relativePath, pattern, matchOptions),
+      );
+    },
+  };
 }

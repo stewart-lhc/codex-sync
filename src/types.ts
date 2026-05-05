@@ -5,6 +5,8 @@ export interface ScanOptions {
   maxFileBytes?: number;
   stableAgeMs?: number;
   now?: number;
+  includePatterns?: string[];
+  excludePatterns?: string[];
 }
 
 export interface ScannedFile {
@@ -87,6 +89,8 @@ export interface LocalConfig {
   deviceName: string;
   maxFileBytes: number;
   stableAgeMs: number;
+  includePatterns?: string[];
+  excludePatterns?: string[];
 }
 
 export interface LocalState {
@@ -135,6 +139,8 @@ export interface JoinRepositoryOptions {
   deviceName?: string;
   maxFileBytes?: number;
   stableAgeMs?: number;
+  includePatterns?: string[];
+  excludePatterns?: string[];
   onProgress?: ProgressReporter;
 }
 
